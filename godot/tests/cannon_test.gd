@@ -2,6 +2,7 @@
 # godot --headless --path godot --script res://tests/cannon_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Gunnery := preload("res://core/gunnery.gd")
 const Shell := preload("res://core/shell.gd")
 const Ship := preload("res://core/ship.gd")
@@ -41,8 +42,7 @@ func _fly(ship: Ship, gunnery: Gunnery, planets: Array[Planet], seconds: float, 
 		gunnery.begin(ship)
 		ship.step(0.0, 0.0, 0.0, 0.0, ShipLimits.new(), dt, false, planets, [], false)
 		gunnery.step(dt, ship, planets)
-		for planet in planets:
-			planet.advance(dt)
+		Bodies.advance(planets, dt)
 		gunnery.settle(ship, planets)
 
 

@@ -703,12 +703,8 @@ func _draw_hud() -> void:
 				"zoom in" if _map.wide else "whole system"]
 	_label.text += "\n" + _gravity_text()
 	var reference := _ship.get_state().reference_body(_planets)
-	if reference == null:
-		for planet in _planets:
-			if planet.parent == null:
-				reference = planet
-	if reference != null:
-		_label.text += "\nSpeeds are relative to %s%s" % [reference.name, _frame_text()]
+	_label.text += "\nSpeeds are relative to %s%s" % [
+			"the system's centre" if reference == null else reference.name, _frame_text()]
 	_label.text += "\n" + _landing_text()
 	_label.text += _turning_text()
 	_label.text += _orbit_text()

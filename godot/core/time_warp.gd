@@ -9,6 +9,7 @@ extends RefCounted
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
+const Bodies := preload("res://core/bodies.gd")
 const Station := preload("res://core/station.gd")
 const Gunnery := preload("res://core/gunnery.gd")
 
@@ -121,8 +122,7 @@ func advance(ship: Ship, limits: ShipLimits, dt: float, planets: Array[Planet],
 				stop_turning)
 		if gunnery != null:
 			gunnery.step(step, ship, planets)
-		for planet in planets:
-			planet.advance(step)  # bodies move after the ship, which expects it
+		Bodies.advance(planets, step)  # after the ship, which expects it
 		if gunnery != null:
 			gunnery.settle(ship, planets)
 		if level > 0 and _drop_if_blocked(ship, planets, limits, throttle, steering, cruise, assist, lift):

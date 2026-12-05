@@ -1,7 +1,6 @@
-# A sun, planet or moon: a sphere. A body with a parent follows a fixed circle
-# around it, as fast as the parent's gravity requires, and is carried along if
-# the parent moves. It does not pull the parent. A body without a parent stays
-# in place. A body may also spin, taking its ground and air round with it.
+# A sun, planet or moon: a sphere, moved by the pull of the others (see
+# bodies.gd). A body with a parent starts in an orbit around it. It may also
+# spin, taking its ground and air round with it.
 extends RefCounted
 
 # Ships near a spinning body are held to its ground by their flight computer:
@@ -29,18 +28,25 @@ var axis_x := 0.0
 var axis_y := 1.0
 var axis_z := 0.0
 
-# Orbiting bodies only.
-var parent: RefCounted
-var orbit_distance := 0.0  # from the parent's centre
-var orbit_angle := 0.0     # rad, from +X towards -Z
-var orbit_tilt := 0.0      # rad, the orbit's plane turned about the X axis
-var orbit_rate := 0.0      # rad/s
-var vx := 0.0              # m/s, zero without a parent
+var vx := 0.0  # m/s
 var vy := 0.0
 var vz := 0.0
+
+# Orbiting bodies only. The orbit as it starts: the others disturb it.
+var parent: RefCounted
+var orbit_distance := 0.0  # half the longest width of the ellipse
+var orbit_angle := 0.0     # rad, where it starts, from +X towards -Z
+var orbit_tilt := 0.0      # rad, the orbit's plane turned about the X axis
+var eccentricity := 0.0    # 0 for a circle, towards 1 ever more stretched
+var periapsis_angle := 0.0  # rad, where it comes nearest, as orbit_angle
+var orbit_rate := 0.0      # rad/s, on average
 # Within this distance this body's gravity dominates its parent's, and a ship's
 # speed is measured relative to it. 0 without a parent.
 var influence := 0.0
+
+# The step prepared by bodies.gd: how far it moves (3) and its velocity after (3).
+var next_step := PackedFloat64Array()
+var next_dt := NAN  # the length of that step, NAN if none is prepared
 
 
 func _init(planet_name := "", px := 0.0, py := 0.0, pz := 0.0, planet_radius := 0.0,
@@ -53,18 +59,53 @@ func _init(planet_name := "", px := 0.0, py := 0.0, pz := 0.0, planet_radius := 
 	surface_gravity = gravity
 
 
-# Puts this body in orbit around another. Call once, after construction, and
-# after the parent has been put in its own orbit.
-func orbit(around: RefCounted, distance: float, angle: float, tilt := 0.0) -> void:
+# Surface gravity x radius^2: how strongly the body pulls from afar.
+func mu() -> float:
+	return surface_gravity * radius * radius
+
+
+func speed_squared() -> float:
+	return vx * vx + vy * vy + vz * vz
+
+
+# Puts this body in orbit around another: gives it the position and velocity of
+# that ellipse. Call once, after construction, and after the parent has been put
+# in its own orbit.
+func orbit(around: RefCounted, distance: float, angle: float, tilt := 0.0, stretch := 0.0,
+		periapsis := 0.0) -> void:
 	parent = around
 	orbit_distance = distance
 	orbit_angle = angle
 	orbit_tilt = tilt
-	var parent_mu: float = around.surface_gravity * around.radius * around.radius
-	orbit_rate = sqrt(parent_mu / (distance * distance * distance))
-	var mu := surface_gravity * radius * radius
-	influence = distance * pow(mu / (3.0 * parent_mu), 1.0 / 3.0) if parent_mu > 0.0 else 0.0
-	advance(0.0)
+	eccentricity = stretch
+	periapsis_angle = periapsis
+	var parent_mu: float = around.mu()
+	var both := parent_mu + mu()
+	orbit_rate = sqrt(both / (distance * distance * distance))
+	var nearest := distance * (1.0 - stretch)
+	influence = nearest * pow(mu() / (3.0 * parent_mu), 1.0 / 3.0) if parent_mu > 0.0 else 0.0
+	var from_nearest := angle - periapsis
+	var width := distance * (1.0 - stretch * stretch)  # the semi-latus rectum
+	var away := width / (1.0 + stretch * cos(from_nearest))
+	var speed := sqrt(both / width) if width > 0.0 else 0.0
+	var outward := speed * stretch * sin(from_nearest)
+	var sideways := speed * (1.0 + stretch * cos(from_nearest))
+	var offset := _in_orbit_plane(away * cos(angle), away * sin(angle))
+	var velocity := _in_orbit_plane(outward * cos(angle) - sideways * sin(angle),
+			outward * sin(angle) + sideways * cos(angle))
+	x = around.x + offset[0]
+	y = around.y + offset[1]
+	z = around.z + offset[2]
+	vx = around.vx + velocity[0]
+	vy = around.vy + velocity[1]
+	vz = around.vz + velocity[2]
+	next_dt = NAN
+
+
+# From coordinates in the starting plane of the orbit to [x, y, z]. At no tilt
+# it is the XZ plane, going from +X towards -Z.
+func _in_orbit_plane(along: float, across: float) -> PackedFloat64Array:
+	return PackedFloat64Array([along, across * sin(orbit_tilt), -across * cos(orbit_tilt)])
 
 
 # Makes the body spin, one turn every period seconds, about the given axis.
@@ -122,59 +163,26 @@ func corotation(px: float, py: float, pz: float) -> float:
 	return clampf((corotation_none - altitude(px, py, pz)) / (corotation_none - corotation_full), 0.0, 1.0)
 
 
-# Spins, and moves along the orbit, by dt seconds. Advance a parent before the
-# bodies that orbit it.
-func advance(dt: float) -> void:
-	if not is_finite(dt):
+# Takes the step bodies.gd prepared, and spins for as long.
+func apply_step() -> void:
+	if is_nan(next_dt):
 		return
-	spin_angle = fposmod(spin_angle + spin_rate * dt, TAU)
-	if parent == null:
-		return
-	orbit_angle = fposmod(orbit_angle + orbit_rate * dt, TAU)
-	var offset := orbit_offset(orbit_angle)
-	var velocity := _orbit_velocity(orbit_angle)
-	x = parent.x + offset[0]
-	y = parent.y + offset[1]
-	z = parent.z + offset[2]
-	vx = parent.vx + velocity[0]
-	vy = parent.vy + velocity[1]
-	vz = parent.vz + velocity[2]
+	spin_angle = fposmod(spin_angle + spin_rate * next_dt, TAU)
+	x += next_step[0]
+	y += next_step[1]
+	z += next_step[2]
+	vx = next_step[3]
+	vy = next_step[4]
+	vz = next_step[5]
+	next_dt = NAN
 
 
-# What advance(dt) on this body and its parents would do, without doing it:
-# [dx, dy, dz, vx, vy, vz].
+# What the prepared step of dt will do, without doing it: [dx, dy, dz] moved and
+# [vx, vy, vz] after. A body nothing was prepared for carries on straight.
 func motion(dt: float) -> PackedFloat64Array:
-	if parent == null:
-		return PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	var of_parent: PackedFloat64Array = parent.motion(dt)
-	var next := orbit_angle + orbit_rate * dt
-	var from := orbit_offset(orbit_angle)
-	var to := orbit_offset(next)
-	var velocity := _orbit_velocity(next)
-	return PackedFloat64Array([
-		of_parent[0] + to[0] - from[0], of_parent[1] + to[1] - from[1], of_parent[2] + to[2] - from[2],
-		of_parent[3] + velocity[0], of_parent[4] + velocity[1], of_parent[5] + velocity[2],
-	])
-
-
-# At right angles to the plane of the orbit, going round it anticlockwise.
-func orbit_normal() -> Vector3:
-	return Vector3(0.0, cos(orbit_tilt), sin(orbit_tilt))
-
-
-# From the parent to this body at an orbit angle, as [x, y, z]. At no tilt the orbit lies in
-# the XZ plane, going from +X towards -Z.
-func orbit_offset(angle: float) -> PackedFloat64Array:
-	var along := orbit_distance * cos(angle)
-	var across := orbit_distance * sin(angle)
-	return PackedFloat64Array([along, across * sin(orbit_tilt), -across * cos(orbit_tilt)])
-
-
-# Velocity around the parent at an orbit angle.
-func _orbit_velocity(angle: float) -> PackedFloat64Array:
-	var speed := orbit_distance * orbit_rate
-	return PackedFloat64Array([-speed * sin(angle), speed * cos(angle) * sin(orbit_tilt),
-			-speed * cos(angle) * cos(orbit_tilt)])
+	if next_dt != dt:
+		return PackedFloat64Array([vx * dt, vy * dt, vz * dt, vx, vy, vz])
+	return next_step
 
 
 # Gives the planet air. terminal_speed (m/s) is the speed at which drag at ground

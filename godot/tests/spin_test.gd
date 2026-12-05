@@ -2,6 +2,7 @@
 # Run: godot --headless --path godot --script res://tests/spin_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
@@ -65,7 +66,7 @@ func _ship(altitude: float) -> Ship:
 func _tick(ship: Ship, throttle := 0.0, assist := true, lift := 0.0, pitch := 0.0,
 		stop := false) -> void:
 	ship.step(throttle, pitch, 0, 0, _limits, DT, false, _planets(), [], assist, lift, stop)
-	_planet.advance(DT)
+	Bodies.advance(_planets(), DT)
 
 
 func _fly(ship: Ship, seconds: float, throttle := 0.0, assist := true, lift := 0.0) -> void:
@@ -89,7 +90,7 @@ func _test_ground_velocity() -> bool:
 			"east is -Z at the start: %s" % v)
 	var pole := _planet.surface_velocity(RADIUS, 0, 0)
 	_check(pole[0] == 0.0 and pole[1] == 0.0 and pole[2] == 0.0, "nothing at a pole")
-	_planet.advance(PERIOD / 4.0)
+	Bodies.advance(_planets(), PERIOD / 4.0)
 	_check(absf(_planet.spin_angle - PI / 2.0) < 1e-9, "a quarter turn in a quarter period")
 	return true
 
@@ -111,10 +112,11 @@ func _test_game_data() -> bool:
 	# The same face of Thimble towards Cradle, some time later.
 	var moon := planets[3]
 	var before := moon.turned(cradle.x - moon.x, cradle.y - moon.y, cradle.z - moon.z, -moon.spin_angle)
-	for planet in planets:
-		planet.advance(2000.0)
+	Bodies.advance(planets, 2000.0)
 	var after := moon.turned(cradle.x - moon.x, cradle.y - moon.y, cradle.z - moon.z, -moon.spin_angle)
-	_check(absf(before[0] - after[0]) + absf(before[2] - after[2]) < 1.0,
+	# Nearly: the sun pulls its orbit a little out of shape.
+	var turned := Vector3(before[0], before[1], before[2]).angle_to(Vector3(after[0], after[1], after[2]))
+	_check(turned < 0.02,
 			"Thimble keeps its face to Cradle: %s then %s" % [before, after])
 	return true
 
@@ -224,7 +226,7 @@ func _test_cruise_winds_down() -> bool:
 	var ship := _ship(5000.0)
 	for i in 60:
 		ship.step(1, 0, 0, 0, _limits, DT, true, _planets())
-		_planet.advance(DT)
+		Bodies.advance(_planets(), DT)
 	_check(ship.drive_active and ship.relative_speed(_planets()) > 1000.0, "cruises low over the spin")
 	_fly(ship, 20.0)
 	_check(not ship.drive_active and ship.relative_speed(_planets()) < 1e-6,
@@ -245,8 +247,7 @@ func _test_moon() -> bool:
 	var spot := moon.turned(ship.x - moon.x, ship.y - moon.y, ship.z - moon.z, -moon.spin_angle)
 	for i in 36000:  # ten minutes
 		ship.step(0, 0, 0, 0, _limits, DT, false, planets)
-		for planet in planets:
-			planet.advance(DT)
+		Bodies.advance(planets, DT)
 	var now := moon.turned(ship.x - moon.x, ship.y - moon.y, ship.z - moon.z, -moon.spin_angle)
 	_check(ship.landed_on == moon, "landed on the moon's equator")
 	_check(absf(now[0] - spot[0]) + absf(now[1] - spot[1]) + absf(now[2] - spot[2]) < 0.1,

@@ -11,7 +11,7 @@
 # Near an orbiting planet or moon everything above happens relative to it, and
 # it carries the ship with it. vx, vy, vz are always the velocity in the world;
 # use relative_velocity() for what the pilot sees. The caller moves the bodies
-# (Planet.advance) after stepping the ship.
+# (Bodies.advance) after stepping the ship.
 #
 # step() expects valid state: finite values and a unit-length orientation. Code
 # that sets these directly (such as loading a save) must check them.
@@ -19,6 +19,7 @@ extends RefCounted
 
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
+const Bodies := preload("res://core/bodies.gd")
 const Station := preload("res://core/station.gd")
 
 # What was wrong with the last contact with the ground.
@@ -98,6 +99,7 @@ func step(throttle: float, pitch: float, yaw: float, roll: float, limits: ShipLi
 		assist := true, lift := 0.0, stop_turning := false) -> void:
 	if not is_finite(dt) or dt <= 0.0:
 		return
+	Bodies.prepare(planets, dt)  # where they are about to be
 	if docked_at != null:
 		_feel_held(planets)
 		spin_up = Vector3.ZERO
@@ -180,8 +182,10 @@ func _carry(motion: PackedFloat64Array, own_vx: float, own_vy: float, own_vz: fl
 	_set_velocity(own_vx + motion[3], own_vy + motion[4], own_vz + motion[5])
 
 
-# The orbiting body the ship is flying relative to, or null (the world, where
-# the sun is). Inside a planet's influence a moon's is smaller, and wins.
+# The body the ship is flying relative to, or null (the world, in which the
+# system's centre is at rest). Inside a planet's influence a moon's is smaller,
+# and wins. The central body moves a little too: close to it, it is returned, so
+# that it does not slide into a ship resting on it.
 func reference_body(planets: Array[Planet]) -> Planet:
 	return reference_at(x, y, z, planets)
 
@@ -189,11 +193,15 @@ func reference_body(planets: Array[Planet]) -> Planet:
 # The same, for anything at a point.
 static func reference_at(px: float, py: float, pz: float, planets: Array[Planet]) -> Planet:
 	var found: Planet = null
+	var central: Planet = null
 	for planet in planets:
-		if planet.parent != null and planet.altitude(px, py, pz) + planet.radius <= planet.influence \
+		if planet.parent == null:
+			if planet.speed_squared() > 0.0 and planet.altitude(px, py, pz) <= planet.radius:
+				central = planet
+		elif planet.altitude(px, py, pz) + planet.radius <= planet.influence \
 				and (found == null or planet.influence < found.influence):
 			found = planet
-	return found
+	return central if found == null else found
 
 
 # Velocity as the pilot sees it and assist holds it, as [x, y, z]: relative to
@@ -380,7 +388,7 @@ func flight_data(planets: Array[Planet]) -> Dictionary:
 	if strongest == null or pull == 0.0:
 		return {}
 	var distance := _length(x - strongest.x, y - strongest.y, z - strongest.z)
-	var v := orbital_velocity(planets)
+	var v := PackedFloat64Array([vx - strongest.vx, vy - strongest.vy, vz - strongest.vz])
 	var vertical := 0.0
 	if distance > 0.0:
 		vertical = (v[0] * (x - strongest.x) + v[1] * (y - strongest.y) + v[2] * (z - strongest.z)) / distance

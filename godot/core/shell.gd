@@ -5,6 +5,7 @@ extends RefCounted
 
 const Ship := preload("res://core/ship.gd")
 const Planet := preload("res://core/planet.gd")
+const Bodies := preload("res://core/bodies.gd")
 const ObjectKind := preload("res://core/object_kind.gd")
 
 var x := 0.0  # metres
@@ -23,6 +24,7 @@ var age := 0.0        # s
 func step(dt: float, planets: Array[Planet]) -> void:
 	if not is_finite(dt) or dt <= 0.0:
 		return
+	Bodies.prepare(planets, dt)
 	var body := Ship.reference_at(x, y, z, planets)
 	var motion := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	var frame := PackedFloat64Array([0.0, 0.0, 0.0])  # the body's own fall

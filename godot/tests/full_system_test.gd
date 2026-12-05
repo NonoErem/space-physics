@@ -2,6 +2,7 @@
 # godot --headless --path godot --script res://tests/full_system_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const PlanetList := preload("res://core/planet_list.gd")
 const Planet := preload("res://core/planet.gd")
 const Ship := preload("res://core/ship.gd")
@@ -88,7 +89,6 @@ func _test_cruise() -> void:
 		var toward := Vector3(moon.x - ship.x, moon.y - ship.y, moon.z - ship.z).normalized()
 		ship.orientation = Quaternion(Basis.looking_at(toward))
 		ship.step(1.0, 0.0, 0.0, 0.0, node.get_limits(), DT, true, planets)
-		for planet in planets:
-			planet.advance(DT)
+		Bodies.advance(planets, DT)
 		seconds += DT
 	_check(seconds > 20.0 and seconds < 120.0, "to the moon in %f s" % seconds)

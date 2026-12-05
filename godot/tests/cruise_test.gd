@@ -2,6 +2,7 @@
 # Run: godot --headless --path godot --script res://tests/cruise_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
@@ -145,8 +146,7 @@ func _test_whole_trip() -> bool:
 		ship.orientation = Quaternion(Vector3.FORWARD,
 				Vector3(goal.x - ship.x, goal.y - ship.y, goal.z - ship.z).normalized())
 		ship.step(1, 0, 0, 0, limits, DT, true, planets)
-		for planet in planets:
-			planet.advance(DT)
+		Bodies.advance(planets, DT)
 		seconds += DT
 	var altitude := goal.altitude(ship.x, ship.y, ship.z)
 	_check(altitude <= 2000.0 and altitude >= 999.9, "arrives at Ember: %f" % altitude)

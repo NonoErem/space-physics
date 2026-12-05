@@ -2,6 +2,7 @@
 # Run: godot --headless --path godot --script res://tests/moon_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
@@ -69,8 +70,7 @@ func _ship_over_moon(altitude: float) -> Ship:
 # One frame, in the order the game uses.
 func _tick(ship: Ship, throttle := 0.0, assist := true, lift := 0.0, cruise := false, dt := DT) -> void:
 	ship.step(throttle, 0, 0, 0, _limits, dt, cruise, _planets, [], assist, lift)
-	for planet in _planets:
-		planet.advance(dt)
+	Bodies.advance(_planets, dt)
 
 
 func _fly(ship: Ship, seconds: float, throttle := 0.0, assist := true, lift := 0.0) -> void:
@@ -91,17 +91,19 @@ func _test_orbit_of_the_moon() -> bool:
 	var cradle := _planets[1]
 	var start := [_moon.x, _moon.y, _moon.z]
 	var speed := sqrt(pow(_moon.vx - cradle.vx, 2) + pow(_moon.vy - cradle.vy, 2) + pow(_moon.vz - cradle.vz, 2))
-	_check(absf(speed - sqrt(9.8e10 / 6e5)) < 1e-6, "moves at circular orbit speed: %f" % speed)
-	var predicted := _moon.motion(100.0)
-	cradle.advance(100.0)
-	_moon.advance(100.0)
+	_check(absf(speed - sqrt((9.8e10 + 6.4e8) / 6e5)) < 1e-6, "moves at circular orbit speed: %f" % speed)
+	Bodies.prepare(_planets, 100.0)
+	var predicted := _moon.motion(100.0).duplicate()
+	Bodies.advance(_planets, 100.0)
 	_check(absf(_moon.x - start[0] - predicted[0]) < 1e-6 and absf(_moon.z - start[2] - predicted[2]) < 1e-6
 			and absf(_moon.vx - predicted[3]) < 1e-9, "motion() matches advance()")
 	var offset := [_moon.x - cradle.x, _moon.z - cradle.z]
-	_moon.advance(TAU / _moon.orbit_rate)
-	_check(absf(_moon.x - cradle.x - offset[0]) < 1e-3 and absf(_moon.z - cradle.z - offset[1]) < 1e-3,
-			"comes back after a period")
-	_check(absf(_moon.altitude(cradle.x, cradle.y, cradle.z) + _moon.radius - 6e5) < 1e-3, "at its distance")
+	Bodies.advance(_planets, TAU / _moon.orbit_rate)
+	# The sun disturbs it a little.
+	var off := Vector2(_moon.x - cradle.x - offset[0], _moon.z - cradle.z - offset[1]).length()
+	_check(off < 6000.0, "comes back after a period: %f" % off)
+	var apart := _moon.altitude(cradle.x, cradle.y, cradle.z) + _moon.radius
+	_check(absf(apart - 6e5) < 9000.0, "at its distance: %f" % apart)
 	_check(_moon.influence > 75000.0 and _moon.influence < 80000.0, "influence: %f" % _moon.influence)
 	return true
 

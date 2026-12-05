@@ -2,6 +2,7 @@
 # godot --headless --path godot --script res://tests/cabin_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
@@ -77,8 +78,7 @@ func _fly(ship: Ship, seconds: float, throttle := 0.0, assist := false, cruise :
 	var none: Array[RefCounted] = []
 	for i in roundi(seconds / DT):
 		ship.step(throttle, 0.0, 0.0, roll, _limits(), DT, cruise, _planets, [], assist, lift)
-		for planet in _planets:
-			planet.advance(DT)
+		Bodies.advance(_planets, DT)
 
 
 func _felt(ship: Ship, at := Vector3.ZERO, velocity := Vector3.ZERO) -> Vector3:

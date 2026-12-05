@@ -2,6 +2,7 @@
 # Run: godot --headless --path godot --script res://tests/sun_test.gd
 extends SceneTree
 
+const Bodies := preload("res://core/bodies.gd")
 const Ship := preload("res://core/ship.gd")
 const ShipLimits := preload("res://core/ship_limits.gd")
 const Planet := preload("res://core/planet.gd")
@@ -60,8 +61,7 @@ func _check(passed: bool, what: String) -> void:
 
 
 func _advance(dt: float) -> void:
-	for planet in _planets:
-		planet.advance(dt)
+	Bodies.advance(_planets, dt)
 
 
 # One frame, in the order the game uses.
@@ -104,8 +104,11 @@ func _test_layout() -> bool:
 			"Cradle starts below the ship: %f %f %f" % [_cradle.x, _cradle.y, _cradle.z])
 	var up := (_sun.y - _cradle.y) / _distance(_sun, _cradle)
 	_check(up > 0.4, "the sun is well up at the start: %f" % up)
-	var speed := sqrt(_cradle.vx * _cradle.vx + _cradle.vy * _cradle.vy + _cradle.vz * _cradle.vz)
-	_check(absf(speed - sqrt(9.8e13 / 3e7)) < 1e-3, "Cradle moves at orbit speed: %f" % speed)
+	# Cradle and its moon go round the sun together.
+	var share := _thimble.mu() / (_cradle.mu() + _thimble.mu())
+	var speed := Vector3(lerpf(_cradle.vx, _thimble.vx, share) - _sun.vx, lerpf(_cradle.vy, _thimble.vy, share) - _sun.vy,
+			lerpf(_cradle.vz, _thimble.vz, share) - _sun.vz).length()
+	_check(absf(speed - sqrt((9.8e13 + 9.8e10) / 3e7)) < 1e-3, "Cradle moves at orbit speed: %f" % speed)
 	_check(_cradle.influence > 2.0e6 and _distance(_cradle, _thimble) + _thimble.influence < _cradle.influence,
 			"the moon is well inside Cradle's influence: %f" % _cradle.influence)
 	var between := _distance(_cradle, _ember)
@@ -114,16 +117,18 @@ func _test_layout() -> bool:
 
 
 func _test_nested_motion() -> bool:
-	var predicted := _thimble.motion(50.0)
+	Bodies.prepare(_planets, 50.0)
+	var predicted := _thimble.motion(50.0).duplicate()
 	var start := [_thimble.x, _thimble.y, _thimble.z]
 	_advance(50.0)
 	_check(absf(_thimble.x - start[0] - predicted[0]) < 1e-3 and absf(_thimble.y - start[1] - predicted[1]) < 1e-3
 			and absf(_thimble.z - start[2] - predicted[2]) < 1e-3
 			and absf(_thimble.vx - predicted[3]) < 1e-6 and absf(_thimble.vy - predicted[4]) < 1e-6
-			and absf(_thimble.vz - predicted[5]) < 1e-6, "motion() includes the parent's")
-	_check(absf(_distance(_cradle, _thimble) - 6e5) < 1e-3 and absf(_distance(_sun, _cradle) - 3e7) < 1e-3,
-			"each stays at its distance")
-	_check(_sun.x == 10260604.299770, "the sun stays put")
+			and absf(_thimble.vz - predicted[5]) < 1e-6, "motion() matches advance()")
+	# Cradle itself wobbles about the middle it shares with its moon.
+	_check(absf(_distance(_cradle, _thimble) - 6e5) < 10.0 and absf(_distance(_sun, _cradle) - 3e7) < 4000.0,
+			"each stays near its distance: %f %f" % [_distance(_cradle, _thimble), _distance(_sun, _cradle)])
+	_check(absf(_sun.x - 10260604.299770) < 100.0, "the sun hardly moves")
 	return true
 
 
@@ -236,7 +241,7 @@ func _test_falling_into_the_sun() -> bool:
 	var ship := _ship_over(_sun, 1000.0)
 	for i in 600:
 		_tick(ship, false)
-	_check(_sun.altitude(ship.x, ship.y, ship.z) < 5.0 and ship.landed_on == null,
+	_check(absf(_sun.altitude(ship.x, ship.y, ship.z)) < 5.0 and ship.landed_on == null,
 			"stops on the sun without landing: %f" % _sun.altitude(ship.x, ship.y, ship.z))
 	for i in 3600:  # a minute of cruise, raising the nose first
 		ship.step(1, 1.0 if i < 60 else 0.0, 0, 0, _limits, DT, true, _planets, _stations)
@@ -255,11 +260,30 @@ func _test_bad_data() -> bool:
 	var moon := '{"name": "m", "parent": "p", "orbit_distance": 600, "orbit_angle": 0, "radius": 10, "gravity": 5}'
 	_write(path, "[%s, %s, %s]" % [sun, planet, moon])
 	_check(PlanetList.load_file(path).size() == 3, "accepts a good system")
+	var stretched := planet.replace('"radius": 100,', '"radius": 100, "eccentricity": 0.2, "periapsis_angle": 90,')
+	_write(path, "[%s, %s]" % [sun, stretched])
+	var loaded := PlanetList.load_file(path)
+	_check(loaded.size() == 2 and loaded[1].eccentricity == 0.2
+			and is_equal_approx(loaded[1].periapsis_angle, PI / 2.0), "accepts a stretched orbit")
+	var with_stretch := func(body: String, value: String) -> String:
+		return body.replace('"orbit_angle": 0,', '"orbit_angle": 0, "eccentricity": %s,' % value)
 	for bad: Array in [
 			[planet.replace('"radius": 100,', '"radius": 100, "orbit_tilt": "1",'), 1],
 			[planet + ", " + moon.replace("600", "7000"), 2],  # beyond its parent's influence
 			[planet.replace('"parent": "s"', '"parent": "q"'), 1],
 			[planet.replace('"gravity": 10', '"gravity": 0.00001'), 1],
+			[with_stretch.call(planet, "-0.1"), 1],
+			[with_stretch.call(planet, "0.96"), 1],
+			[with_stretch.call(planet, '"0.1"'), 1],
+			[planet.replace('"orbit_angle": 0,', '"orbit_angle": 0, "periapsis_angle": "1",'), 1],
+			# Its near end reaches the sun.
+			[with_stretch.call(planet.replace("100000", "21000").replace('"radius": 100, "gravity": 10',
+					'"radius": 10, "gravity": 1000'), "0.95"), 1],
+			# Its far end leaves its parent's influence.
+			[planet + ", " + with_stretch.call(moon.replace("600", "4000"), "0.8"), 2],
+			# Its far end reaches a sibling.
+			[with_stretch.call(planet, "0.4") + ", "
+					+ planet.replace('"name": "p"', '"name": "r"').replace("100000", "150000"), 2],
 			[planet + ", " + planet.replace('"name": "p"', '"name": "r"').replace("100000", "101000"), 2]]:
 		_write(path, "[%s, %s]" % [sun, bad[0]])
 		var before := _errors.count

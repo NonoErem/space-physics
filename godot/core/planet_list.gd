@@ -2,13 +2,17 @@
 extends RefCounted
 
 const Planet := preload("res://core/planet.gd")
+const Bodies := preload("res://core/bodies.gd")
+
+const MOST_STRETCHED := 0.95  # eccentricity
 
 
 # Invalid entries are reported and left out.
 #
-# A fixed body (the sun) has "position". An orbiting one has "parent" (the name
-# of a body listed before it), "orbit_distance", "orbit_angle" (degrees) and
-# optionally "orbit_tilt" (degrees) instead.
+# The central body (the sun) has "position". An orbiting one has "parent" (the
+# name of a body listed before it), "orbit_distance", "orbit_angle" (degrees) and
+# optionally "orbit_tilt", "eccentricity" (0 to 0.95) and "periapsis_angle"
+# (degrees) instead.
 #
 # To spin, a body has "spin_period" (seconds) and "spin_axis" ([x, y, z]), or if
 # it orbits, "tidally_locked": true. Either kind may have air:
@@ -32,15 +36,16 @@ static func load_file(path: String) -> Array[Planet]:
 			_give_air(body, entry)
 			_give_corotation(body, entry)
 			body.orbit(parent, entry["orbit_distance"], deg_to_rad(entry["orbit_angle"]),
-					deg_to_rad(entry.get("orbit_tilt", 0.0)))
+					deg_to_rad(entry.get("orbit_tilt", 0.0)), entry.get("eccentricity", 0.0),
+					deg_to_rad(entry.get("periapsis_angle", 0.0)))
 			if entry.get("tidally_locked", false):
 				body.lock_to_parent()
 			else:
 				_give_spin(body, entry)
 			var problem := _orbit_problem(body, parent)
 			for other in planets:
-				if other.parent == parent and absf(other.orbit_distance - body.orbit_distance) \
-						<= other.influence + body.influence:
+				if other.parent == parent and _nearest(body) - body.influence <= _farthest(other) + other.influence \
+						and _nearest(other) - other.influence <= _farthest(body) + body.influence:
 					problem = "has an influence overlapping that of %s" % other.name
 			if problem.is_empty():
 				planets.append(body)
@@ -56,7 +61,17 @@ static func load_file(path: String) -> Array[Planet]:
 			planets.append(planet)
 		else:
 			push_error("%s: invalid planet %s" % [path, entry])
+	Bodies.balance(planets)
 	return planets
+
+
+# From its parent, at the ends of the ellipse it starts on.
+static func _nearest(body: Planet) -> float:
+	return body.orbit_distance * (1.0 - body.eccentricity)
+
+
+static func _farthest(body: Planet) -> float:
+	return body.orbit_distance * (1.0 + body.eccentricity)
 
 
 static func _give_air(planet: Planet, entry: Dictionary) -> void:
@@ -105,11 +120,11 @@ static func _has_valid_spin(entry: Dictionary) -> bool:
 
 # Why an orbit would not work, or "".
 static func _orbit_problem(body: Planet, parent: Planet) -> String:
-	if body.orbit_distance - body.influence <= parent.radius + parent.atmosphere_height:
+	if _nearest(body) - body.influence <= parent.radius + parent.atmosphere_height:
 		return "has an influence reaching its parent or the parent's air"
-	if parent.spin_rate != 0.0 			and body.orbit_distance - body.influence <= parent.radius + parent.corotation_none:
+	if parent.spin_rate != 0.0 and _nearest(body) - body.influence <= parent.radius + parent.corotation_none:
 		return "has an influence reaching where ships follow its parent's spin"
-	if parent.influence > 0.0 and body.orbit_distance + body.influence >= parent.influence:
+	if parent.influence > 0.0 and _farthest(body) + body.influence >= parent.influence:
 		return "has an influence reaching beyond its parent's"
 	# A landed or flying ship near it must be well inside, or it is left behind.
 	if body.influence < maxf(2.0 * body.radius, body.radius + body.atmosphere_height):
@@ -132,11 +147,15 @@ static func _is_valid_orbit(entry: Dictionary, parent: Planet) -> bool:
 	for key: String in ["orbit_distance", "orbit_angle"]:
 		if not entry.get(key) is float or not is_finite(entry[key]):
 			return false
-	var tilt: Variant = entry.get("orbit_tilt", 0.0)
-	if not tilt is float or not is_finite(tilt):
+	for key: String in ["orbit_tilt", "eccentricity", "periapsis_angle"]:
+		var value: Variant = entry.get(key, 0.0)
+		if not value is float or not is_finite(value):
+			return false
+	var stretch: float = entry.get("eccentricity", 0.0)
+	if stretch < 0.0 or stretch > MOST_STRETCHED:
 		return false
 	return _has_name_and_size(entry) and _has_valid_air(entry) \
-			and entry["orbit_distance"] > parent.radius + entry["radius"]
+			and entry["orbit_distance"] * (1.0 - stretch) > parent.radius + entry["radius"]
 
 
 static func _is_valid(entry: Dictionary) -> bool:

@@ -102,7 +102,10 @@ func _aim() -> void:
 		# The plane the planets circle the sun in.
 		for planet in _planets:
 			if planet.parent != null and planet.parent.parent == null:
-				normal = planet.orbit_normal()
+				var orbit := OrbitPath.of_body(planet)
+				if not orbit.is_empty():
+					var n: PackedFloat64Array = orbit["normal"]
+					normal = Vector3(n[0], n[1], n[2])
 				break
 	# Keep the same direction across the screen as the path changes, or the view
 	# would jump round.
@@ -174,15 +177,18 @@ func _draw_orbit(planet: Planet) -> void:
 	var parent: Planet = planet.parent
 	if planet.orbit_distance * _scale < 8.0 or planet.orbit_distance * _scale > 20.0 * size.x:
 		return
+	var orbit := OrbitPath.of_body(planet)
+	if orbit.is_empty():
+		return
 	# Seen almost edge-on, an orbit is a line across the screen, which only
 	# confuses: leave it out.
-	var normal := planet.orbit_normal()
-	if absf(normal.dot(_right.cross(_up))) < EDGE_ON:
+	var n: PackedFloat64Array = orbit["normal"]
+	if absf(Vector3(n[0], n[1], n[2]).dot(_right.cross(_up))) < EDGE_ON:
 		return
+	var offsets: PackedFloat64Array = orbit["points"]
 	var points := PackedVector2Array()
-	for i in CIRCLE_POINTS + 1:
-		var offset := planet.orbit_offset(TAU * i / CIRCLE_POINTS)
-		points.append(_screen(parent.x + offset[0], parent.y + offset[1], parent.z + offset[2]))
+	for i in range(0, offsets.size(), 3):
+		points.append(_screen(parent.x + offsets[i], parent.y + offsets[i + 1], parent.z + offsets[i + 2]))
 	draw_polyline(points, ORBIT_COLOR, 1.0, true)
 
 
@@ -233,8 +239,8 @@ func _draw_path() -> void:
 func _draw_ship() -> void:
 	var place := _screen(_ship.x, _ship.y, _ship.z)
 	var heading := Vector2.UP
-	var v := _ship.orbital_velocity(_planets)
-	var velocity := Vector3(v[0], v[1], v[2])
+	# Heading as seen from the body the map is about.
+	var velocity := Vector3(_ship.vx - body.vx, _ship.vy - body.vy, _ship.vz - body.vz)
 	var flat := Vector2(velocity.dot(_right), -velocity.dot(_up))
 	if flat.length() > 1.0:
 		heading = flat.normalized()

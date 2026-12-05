@@ -1,6 +1,7 @@
 # The sun and orbits
 
-The sun stays put. Planets circle it, and a moon circles a planet.
+Every body pulls every other, the sun included. Planets go round the sun and
+moons round planets because of where they start and how fast.
 
 | | Radius | Surface gravity | Orbits | At | Speed, time to go round |
 |---|---|---|---|---|---|
@@ -40,8 +41,20 @@ describes the small system unless it says otherwise.
 
 ## Motion
 
-A body with a parent follows a fixed circle at the speed the parent's gravity
-requires, carried along with the parent. It does not pull its parent.
+- No paths are worked out ahead. Each step, every body is moved by the pull of
+  all the others (velocity Verlet: its errors do not build up into orbits that
+  slowly grow or shrink). Bodies do not collide.
+- A body starts on an ellipse about its parent: given its size, how stretched it
+  is and where it starts. After that the others disturb it, a little.
+- The pulls are two-way. The sun swings about the middle of the system, and a
+  planet about the middle it shares with its moons. The sun's swing is a few
+  metres a second.
+- The system as a whole stays put: speeds away from every influence are measured
+  against its middle, not the sun.
+- A long step is split so that the quickest orbit gets at least 500 parts, more
+  if it is stretched.
+- A tidally locked moon spins evenly while its orbit is not quite even, so its
+  face rocks a little.
 
 ## Spin
 
@@ -72,16 +85,19 @@ their spin.
 
 ## Frames: what speeds are measured against
 
-Each orbiting body has an influence: `orbit distance x (mu / (3 x parent
-mu))^(1/3)`. About 2,100 km for Cradle, 1,900 km for Ember, 78 km for Thimble.
-Inside one, everything is measured relative to that body (the smallest, if
-inside two), and it carries the ship along: assist hovers over it, cruise,
-landing, instruments and the orbit guide use it, and a landed ship rides it.
-Outside them all, speeds are relative to the sun.
+Each orbiting body has an influence: `nearest distance x (mu / (3 x parent
+mu))^(1/3)`, the nearest distance being `orbit_distance x (1 - eccentricity)`.
+About 2,100 km for Cradle, 1,900 km for Ember, 78 km for Thimble. Inside one,
+everything is measured relative to that body (the smallest, if inside two), and
+it carries the ship along: assist hovers over it, cruise, landing, instruments
+and the orbit guide use it, and a landed ship rides it. The sun, which the others
+swing about a little, does the same within one radius of its surface. Outside
+them all, speeds are relative to the system's centre (the map and the orbit
+readouts are about the sun).
 
 With assist on, entering an influence makes the engines match that body's
 speed: about 70 s for a planet, 20 s for the moon. Leaving a planet's influence
-on any side starts the same long change back to the sun.
+on any side starts the same long change back to the system's centre.
 
 Unassisted flight feels the pull of every body. Beside a moving body, the pull
 on the body itself is subtracted, which leaves the tide. Crossing an edge changes
@@ -112,8 +128,11 @@ still works on its surface) gets away.
 
 A spinning body has `spin_period` (s) and `spin_axis`, or if it orbits,
 `tidally_locked`, and may set `corotation: [full, none]` in metres (see Spin).
-An orbiting body has `parent` (listed earlier, with gravity), `orbit_distance`,
-`orbit_angle` and optionally `orbit_tilt` (degrees), and may have air. It is
+An orbiting body has `parent` (listed earlier, with gravity), `orbit_distance`
+(half the longest width of the ellipse), `orbit_angle` (where it starts),
+optionally `orbit_tilt`, `eccentricity` (0, a circle, to 0.95) and
+`periapsis_angle` (where it comes nearest, as `orbit_angle`; angles in degrees),
+and may have air. It is
 rejected if its influence reaches its parent (or the parent's air, or within
 the height where ships stop following a spinning parent), reaches beyond the parent's influence, is too small
 to carry a ship near it (less than twice its radius, or inside its own air, or,
@@ -127,14 +146,18 @@ it (40.5 km by default).
 
 ## In code
 
-- `godot/core/planet.gd`: `orbit()`, `advance(dt)`, `motion(dt)`. List and
-  advance a parent before its children.
+- `godot/core/bodies.gd`: moves all the bodies. `prepare(planets, dt)` works out
+  the next step, `advance(planets, dt)` takes it, `balance(planets)` sets the
+  starting velocities once, so that the system as a whole does not drift.
+- `godot/core/planet.gd`: `orbit()` sets the starting ellipse; `motion(dt)` is
+  the prepared step, which what flies beside the body follows. List a parent
+  before its children.
 - `godot/core/ship.gd` flies each step in the reference body's frame, then adds
   the body's movement. `vx, vy, vz` are world velocities; `relative_velocity()`
   is what the pilot sees and `orbital_velocity()` ignores spin.
   `match_reference()` puts a ship at rest as the pilot sees it.
-- The caller advances the bodies after stepping the ship (`ship_node.gd`).
+- The caller advances the bodies after stepping the ship (`time_warp.gd`).
 
 ## Later
 
-Elliptical orbits, stations in orbit, heat near the sun.
+Stations in orbit, heat near the sun, bodies colliding.

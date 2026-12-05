@@ -19,7 +19,7 @@ static func for_ship(ship: Ship, planets: Array[Planet]) -> Dictionary:
 				break
 	var path := {}
 	if body != null and ship.landed_on == null and ship.docked_at == null:
-		var v := ship.orbital_velocity(planets)
+		var v := PackedFloat64Array([ship.vx - body.vx, ship.vy - body.vy, ship.vz - body.vz])
 		path = read(ship.x - body.x, ship.y - body.y, ship.z - body.z, v[0], v[1], v[2],
 				body.surface_gravity * body.radius * body.radius, body.radius, body.influence)
 	return {
@@ -33,6 +33,16 @@ static func for_ship(ship: Ship, planets: Array[Planet]) -> Dictionary:
 # Without an edge, an escaping path is cut this many times farther out than the
 # ship or the lowest point of the path.
 const OPEN_REACH := 20.0
+
+
+# The ellipse a body is on about its parent right now, ignoring everything else:
+# as read() gives it, and {} without a parent.
+static func of_body(planet: Planet) -> Dictionary:
+	var parent: Planet = planet.parent
+	if parent == null:
+		return {}
+	return read(planet.x - parent.x, planet.y - parent.y, planet.z - parent.z, planet.vx - parent.vx,
+			planet.vy - parent.vy, planet.vz - parent.vz, parent.mu() + planet.mu(), 0.0)
 
 
 # r and v are the ship's position (m) and velocity (m/s) relative to the body's
