@@ -1,0 +1,3 @@
+[
+	{"name": "cannon", "projectile_mass": 1.0, "muzzle_speed": 1000.0, "drag_area": 0.0004, "interval": 0.2}
+]

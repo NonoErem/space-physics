@@ -1,0 +1,4 @@
+[
+	{ "name": "pistol", "projectile_mass": 0.008, "muzzle_speed": 400.0, "drag_area": 0.000019, "interval": 0.25 },
+	{ "name": "heavy launcher", "projectile_mass": 0.1, "muzzle_speed": 300.0, "drag_area": 0.00045, "interval": 0.8 }
+]

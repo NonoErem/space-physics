@@ -1,0 +1,6 @@
+[
+	{ "name": "ball", "shape": "sphere", "size": [0.22, 0.22, 0.22], "mass": 0.43, "drag_area": 0.018, "bounce": 0.75, "friction": 0.5, "spin_damp": 0.6, "color": "e8e8e8" },
+	{ "name": "crate", "shape": "box", "size": [0.5, 0.5, 0.5], "mass": 10.0, "drag_area": 0.26, "bounce": 0.1, "friction": 0.6, "color": "b07a3c" },
+	{ "name": "heavy block", "shape": "box", "size": [0.3, 0.3, 0.3], "mass": 50.0, "drag_area": 0.095, "bounce": 0.05, "friction": 0.7, "color": "50545c" },
+	{ "name": "sheet", "shape": "box", "size": [0.6, 0.03, 0.45], "mass": 0.2, "drag_area": 0.32, "bounce": 0.0, "friction": 0.6, "color": "d8c840" }
+]

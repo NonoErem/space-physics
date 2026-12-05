@@ -1,0 +1,6 @@
+[
+	{ "name": "Sun", "position": [51166213441.520, 90355320923.836, 107689008034.786], "radius": 696000000, "gravity": 274.0 },
+	{ "name": "Cradle", "parent": "Sun", "orbit_distance": 149600000000, "orbit_angle": 110, "orbit_tilt": -40, "radius": 6371000, "gravity": 9.8, "atmosphere_height": 100000, "terminal_speed": 130, "spin_period": 86400, "spin_axis": [-1, 0, 0], "corotation": [150000, 200000] },
+	{ "name": "Ember", "parent": "Sun", "orbit_distance": 227900000000, "orbit_angle": 150, "orbit_tilt": -40, "radius": 3390000, "gravity": 3.7, "spin_period": 88775, "spin_axis": [-1, 0, 0] },
+	{ "name": "Thimble", "parent": "Cradle", "orbit_distance": 384400000, "orbit_angle": 70, "radius": 1737000, "gravity": 1.6, "tidally_locked": true }
+]

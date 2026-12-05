@@ -1,0 +1,93 @@
+[gd_scene format=3 uid="uid://b57mtkabfc4bn"]
+
+[ext_resource type="Script" uid="uid://c4fkgbe1y757a" path="res://main.gd" id="1"]
+[ext_resource type="Script" uid="uid://jsmyivk0grif" path="res://ship_node.gd" id="2"]
+
+[sub_resource type="Environment" id="Environment_space"]
+background_mode = 1
+background_color = Color(0.01, 0.01, 0.03, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.3, 0.3, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_hull"]
+albedo_color = Color(0.9, 0.55, 0.2, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_hull"]
+material = SubResource("Material_hull")
+top_radius = 0.0
+bottom_radius = 3.0
+height = 14.0
+
+[sub_resource type="BoxMesh" id="Mesh_wings"]
+material = SubResource("Material_hull")
+size = Vector3(16, 0.4, 3.5)
+
+[sub_resource type="BoxMesh" id="Mesh_leg"]
+material = SubResource("Material_hull")
+size = Vector3(0.4, 3, 0.4)
+
+[sub_resource type="BoxMesh" id="Mesh_foot"]
+material = SubResource("Material_hull")
+size = Vector3(1.2, 0.2, 1.2)
+
+[node name="Main" type="Node3D" unique_id=1275181984]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=449756280]
+environment = SubResource("Environment_space")
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="Sun" type="DirectionalLight3D" parent="World" unique_id=835433873]
+transform = Transform3D(0.86601907, -0.35356307, 0.3535593, 0, 0.707103, 0.7071106, -0.500011, -0.6123712, 0.61236465, 0, 0, 1.8254728)
+light_cull_mask = 4294967293
+
+[node name="Ship" type="Node3D" parent="." unique_id=154335654]
+script = ExtResource("2")
+
+[node name="Exterior" type="Node3D" parent="Ship"]
+
+[node name="Hull" type="MeshInstance3D" parent="Ship/Exterior" unique_id=1208878371]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0)
+mesh = SubResource("Mesh_hull")
+
+[node name="Wings" type="MeshInstance3D" parent="Ship/Exterior" unique_id=84129171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3.2)
+mesh = SubResource("Mesh_wings")
+
+[node name="Leg1" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, -2.5, 4)
+mesh = SubResource("Mesh_leg")
+
+[node name="Foot1" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2, -3.9, 4)
+mesh = SubResource("Mesh_foot")
+
+[node name="Leg2" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, -2.5, 4)
+mesh = SubResource("Mesh_leg")
+
+[node name="Foot2" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, -3.9, 4)
+mesh = SubResource("Mesh_foot")
+
+[node name="Leg3" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.5, -1.5)
+mesh = SubResource("Mesh_leg")
+
+[node name="Foot3" type="MeshInstance3D" parent="Ship/Exterior"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -3.9, -1.5)
+mesh = SubResource("Mesh_foot")
+
+[node name="Camera" type="Camera3D" parent="Ship" unique_id=154957778]
+transform = Transform3D(1, 0, 0, 0, 0.97, 0.242, 0, -0.242, 0.97, 0, 10, 32)
+near = 0.5
+far = 2000000.0
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=2070489819]
+
+[node name="Label" type="Label" parent="Hud" unique_id=519944762]
+offset_left = 16.0
+offset_top = 16.0
+
+[node name="Marker" type="Label" parent="Hud"]
