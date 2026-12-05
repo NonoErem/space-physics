@@ -94,6 +94,15 @@ func _process(_delta: float) -> bool:
 			_check("No firing" in _main.get("_warp_message"), _main.get("_warp_message"))
 			click.pressed = false
 			_main.call("_unhandled_input", click)
+			# At rest at x10,000, there is no target to be had.
+			var state_now: Variant = _main.get_node("Ship").get_state()
+			state_now.landed_on = _main.get_node("Ship").planets[1]
+			var level: int = warp.level
+			warp.level = 4
+			_press(KEY_B)
+			_check("No target" in _main.get("_warp_message"), _main.get("_warp_message"))
+			warp.level = level
+			state_now.landed_on = null
 			Input.parse_input_event(_held(KEY_E, true))
 		80:
 			_check(warp.factor() == 1 and "Time back to normal" in label.text, "steering ends it: " + label.text)

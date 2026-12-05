@@ -277,7 +277,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.physical_keycode == KEY_F:
 		_dock()
 	elif key.physical_keycode == KEY_B:
-		_ship.place_target()
+		if _ship.time_warp().level > TimeWarp.COASTING:
+			_warp_message = "No target in time this fast"
+			_warp_message_left = WARP_MESSAGE_SECONDS
+		else:
+			_ship.place_target()
 	elif key.physical_keycode == KEY_SPACE and _ship.get_state().landed_on == null:
 		_ship.cruising = not _ship.cruising
 		if _ship.cruising and _throttle == 0.0:
@@ -341,6 +345,8 @@ func _warp_block_text() -> String:
 			return "%sstop turning (%s)" % [how, _key_name(KEY_C)]
 		TimeWarp.Block.TOO_CLOSE:
 			return "too close to %s" % warp.block_planet.name
+		TimeWarp.Block.NOT_RESTING:
+			return "land or dock first"
 	return ""
 
 

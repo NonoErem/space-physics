@@ -8,6 +8,8 @@ const Planet := preload("res://core/planet.gd")
 const PlanetList := preload("res://core/planet_list.gd")
 const Station := preload("res://core/station.gd")
 const TimeWarp := preload("res://core/time_warp.gd")
+const Bodies := preload("res://core/bodies.gd")
+const Gunnery := preload("res://core/gunnery.gd")
 const ErrorCounter := preload("res://tests/error_counter.gd")
 
 const DT := 1.0 / 60.0
@@ -29,7 +31,7 @@ func _initialize() -> void:
 	for test: Callable in [_test_blocks, _test_speeds, _test_orbit, _test_controls_drop,
 			_test_approach_drops, _test_braking_room, _test_moving_planet, _test_landed, _test_docked,
 			_test_bad_time, _test_powered, _test_powered_flight,
-			_test_powered_air]:
+			_test_powered_air, _test_resting_speeds, _test_much_faster]:
 		if not test.call():
 			_check(false, "%s did not finish" % test.get_method())
 		if _errors.count > 0 or _errors.script_count > 0:
@@ -101,8 +103,8 @@ func _test_blocks() -> bool:
 func _test_speeds() -> bool:
 	var planets := _planets()
 	var ship := _ship(30000.0)
-	var warp := _warping(ship, planets, 5)
-	_check(warp.factor() == 1000, "no faster than 1000")
+	var warp := _warping(ship, planets, 3)
+	_check(warp.factor() == 1000, "no faster than 1000 in flight")
 	warp.slower()
 	_check(warp.factor() == 100, "one step down")
 	for expected: int in [100, 10, 1]:
@@ -114,6 +116,75 @@ func _test_speeds() -> bool:
 		warp.slower()
 	warp.slower()
 	_check(warp.factor() == 1, "never below 1")
+	return true
+
+
+# The two fastest speeds are only for a ship at rest.
+func _test_resting_speeds() -> bool:
+	var planets := _planets()
+	var ship := _ship(30000.0)
+	var warp := _warping(ship, planets, 3)
+	_check(not warp.faster(ship, planets, _limits, 0.0, false, false, false)
+			and warp.block == TimeWarp.Block.NOT_RESTING and warp.factor() == 1000, "coasting stops at 1000")
+	ship.landed_on = planets[0]
+	for i in 4:
+		warp.faster(ship, planets, _limits, 0.0, false, false, true)
+	_check(warp.factor() == 100000, "at rest, up to 100000: %d" % warp.factor())
+	ship.landed_on = null
+	_check(warp.check(ship, planets, _limits, 0.0, false, false, false, 0.0, warp.level)
+			== TimeWarp.Block.NOT_RESTING, "and not once no longer at rest")
+	return true
+
+
+# Hours go by each second: a ship stays on its spot and the bodies end up where
+# normal steps would put them.
+func _test_much_faster() -> bool:
+	var planets := PlanetList.load_file("res://data/planets_full.json")
+	var short := PlanetList.load_file("res://data/planets_full.json")
+	for index: int in [1, 3, 7, 11]:  # a spinning planet, two moons, the dwarf
+		var body := planets[index]
+		var ship := Ship.new()
+		ship.x = body.x
+		ship.y = body.y + body.radius + 4.0
+		ship.z = body.z
+		ship.match_reference(planets)
+		var warp := TimeWarp.new()
+		_run(warp, ship, planets, 120, 0.0, 0.0, true, -1.0)
+		_check(ship.landed_on == body, "landed on %s" % body.name)
+		var spot := body.turned(ship.x - body.x, ship.y - body.y, ship.z - body.z, -body.spin_angle)
+		for i in 5:
+			warp.faster(ship, planets, _limits, 0.0, false, false, true)
+		var gunnery := Gunnery.new()
+		gunnery.place_target(ship)
+		for i in 600:
+			warp.advance(ship, _limits, DT, planets, _docks, 0, 0, 0, 0, false, true, 0, false, gunnery)
+		var now := body.turned(ship.x - body.x, ship.y - body.y, ship.z - body.z, -body.spin_angle)
+		var off := Vector3(now[0] - spot[0], now[1] - spot[1], now[2] - spot[2]).length()
+		_check(ship.landed_on == body and warp.factor() == 100000, "still on %s" % body.name)
+		_check(off < 1.0 and absf(body.altitude(ship.x, ship.y, ship.z) - 4.0) < 0.05,
+				"on the same spot of %s after days: %f" % [body.name, off])
+		_check(gunnery.target == null, "what floats about is forgotten")
+		# The body's own: its fall round others is not felt.
+		var push := Vector3(ship.push_x, ship.push_y, ship.push_z)
+		_check(absf(push.length() / body.surface_gravity - 1.0) < 0.02,
+				"those aboard feel the weight on %s: %f" % [body.name, push.length()])
+		_run(warp, ship, planets, 1, 0.0, 0.0, true, 1.0)
+		_check(warp.factor() == 1, "lifting off ends it")
+		planets = PlanetList.load_file("res://data/planets_full.json")
+	# Ten seconds at x100000, about twelve days.
+	var long := PlanetList.load_file("res://data/planets_full.json")
+	for i in 600:
+		Bodies.advance(long, DT * 100000.0)
+	for i in 4000:
+		Bodies.advance(short, 250.0)
+	for index: int in [3, 7, 10]:  # moons, the quickest to go wrong
+		var a := long[index]
+		var b := short[index]
+		var about_a: Planet = a.parent
+		var about_b: Planet = b.parent
+		var off := Vector3((a.x - about_a.x) - (b.x - about_b.x), (a.y - about_a.y) - (b.y - about_b.y),
+				(a.z - about_a.z) - (b.z - about_b.z)).length()
+		_check(off < a.orbit_distance * 1e-3, "%s ends where short steps put it: %f" % [a.name, off])
 	return true
 
 
@@ -272,6 +343,12 @@ func _test_docked() -> bool:
 		warp.advance(ship, _limits, DT, planets, docks, 0, 0, 0, 0, false, true, 0, false)
 	_check(warp.factor() == 1000 and station.distance(ship.x, ship.y, ship.z) < 60.0,
 			"stays with the station: %f" % station.distance(ship.x, ship.y, ship.z))
+	for i in 2:
+		warp.faster(ship, planets, _limits, 0.0, false, false, true)
+	for i in 600:
+		warp.advance(ship, _limits, DT, planets, docks, 0, 0, 0, 0, false, true, 0, false)
+	_check(warp.factor() == 100000 and absf(station.distance(ship.x, ship.y, ship.z) - 50.0) < 0.1,
+			"and at 100000: %f" % station.distance(ship.x, ship.y, ship.z))
 	ship.undock()
 	warp.advance(ship, _limits, DT, planets, docks, 0, 0, 0, 0, false, true, 0, false)
 	_check(warp.factor() == 1, "undocking ends it")

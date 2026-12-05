@@ -1,9 +1,12 @@
-# Time warp: runs the simulation faster by taking many small steps per frame.
+# Time warp: runs the simulation faster by taking many small steps per frame, or
+# for a ship at rest one long one.
 # Step the ship and planets through advance().
 #
 # Up to FACTORS[POWERED] the ship may fly with its engines, anywhere: each step
 # is as long as at normal speed, so everything behaves the same, only sooner.
-# Faster than that, steps are longer and nothing may need a pilot.
+# Faster than that, steps are longer and nothing may need a pilot. Beyond
+# FACTORS[COASTING] the ship must be landed or docked: it is then only carried
+# along, which one long step does exactly.
 extends RefCounted
 
 const Ship := preload("res://core/ship.gd")
@@ -13,8 +16,9 @@ const Bodies := preload("res://core/bodies.gd")
 const Station := preload("res://core/station.gd")
 const Gunnery := preload("res://core/gunnery.gd")
 
-const FACTORS: Array[int] = [1, 10, 100, 1000]
+const FACTORS: Array[int] = [1, 10, 100, 1000, 10000, 100000]
 const POWERED := 1     # the highest level that allows flying
+const COASTING := 3    # the highest level that allows being in flight
 const MAX_STEP := 0.5  # s of game time, short enough to keep orbits steady
 # Coasting, time stays normal below this height over any surface or air...
 const MARGIN := 5000.0  # m
@@ -24,7 +28,7 @@ const NOTICE := 10.0  # s
 const STILL := 1e-4  # rad/s, slower counts as not turning
 
 # Why time cannot run faster.
-enum Block { NONE, CONTROLS, OUTSIDE, ASSIST, ENGINE, SLOWING, TURNING, TOO_CLOSE }
+enum Block { NONE, CONTROLS, OUTSIDE, ASSIST, ENGINE, SLOWING, TURNING, TOO_CLOSE, NOT_RESTING }
 
 var level := 0  # index into FACTORS
 var block := Block.NONE   # what the last check found
@@ -50,12 +54,12 @@ static func is_steering(pitch: float, yaw: float, roll: float, stop_turning: boo
 	return pitch != 0.0 or yaw != 0.0 or roll != 0.0 or stop_turning
 
 
-# Whether time may run at the speed of level at (by default the fastest). Never
+# Whether time may run at the speed of level at (by default the fastest in flight). Never
 # while steering, with the crew outside, or in a flying ship that is turning.
-# Above POWERED, a landed or docked ship must also be left alone, and a flying one
+# Above COASTING the ship must be at rest. Above POWERED, a landed or docked ship must also be left alone, and a flying one
 # coasting well clear of everything.
 func check(ship: Ship, planets: Array[Planet], limits: ShipLimits, throttle: float, steering: bool,
-		cruise: bool, assist: bool, lift := 0.0, at := FACTORS.size() - 1) -> Block:
+		cruise: bool, assist: bool, lift := 0.0, at := COASTING) -> Block:
 	var coasting := at > POWERED
 	var resting := ship.docked_at != null or ship.landed_on != null
 	block_planet = null
@@ -66,6 +70,8 @@ func check(ship: Ship, planets: Array[Planet], limits: ShipLimits, throttle: flo
 		block = Block.OUTSIDE  # whoever is out there lives in normal time
 	elif resting:
 		pass
+	elif at > COASTING:
+		block = Block.NOT_RESTING
 	elif not coasting:
 		if ship.turn_speed() > STILL:
 			block = Block.TURNING  # it would look ten times as fast
@@ -114,6 +120,12 @@ func advance(ship: Ship, limits: ShipLimits, dt: float, planets: Array[Planet],
 		_drop_if_blocked(ship, planets, limits, throttle, steering, cruise, assist, lift)
 	var total := dt * factor()
 	var count := factor() if level <= POWERED else maxi(ceili(total / MAX_STEP), 1)
+	if level > COASTING:
+		count = 1
+		if gunnery != null:  # shells cannot be followed in such long steps
+			gunnery.shells.clear()
+			gunnery.target = null
+			gunnery = null
 	var step := total / count
 	for i in count:
 		if gunnery != null:

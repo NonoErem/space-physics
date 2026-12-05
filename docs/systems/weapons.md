@@ -84,7 +84,8 @@ backwards.
 - Shells are forgotten on reaching a surface, after 2 hours, or 2,000 km away.
   At most 10 (2 s of fire): stepping many made time warp stutter.
 - No firing docked, in cruise or in time warp. Shells in flight keep going
-  through time warp, unlike the hand gun's.
+  through time warp, unlike the hand gun's, except that at x10,000 and above they
+  and the target are removed and no new target can be placed.
 
 ### In the game
 

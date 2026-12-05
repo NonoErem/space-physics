@@ -27,6 +27,7 @@ enum Fault { NONE, TOO_FAST, SLIDING, TILTED }
 
 const MASS := 20000.0  # kg, for what pushes the ship by momentum
 const GROUND_TOLERANCE := 0.05  # m, this close counts as on the ground
+const LONG_STEP := 1.0  # s, longer is only taken at rest, in much faster time
 # Limits on what a step reports as felt aboard: contacts with the ground change
 # speed or turning at once, which would otherwise be enormous for one step.
 const MOST_PUSH := 40.0  # m/s^2
@@ -151,6 +152,11 @@ func _fly_and_feel(throttle: float, pitch: float, yaw: float, roll: float, limit
 		_set_push(0.0, 0.0, 0.0)  # the drive moves space, not the ship through it
 		return
 	var after := _felt_gravity(planets)
+	if landed_on != null and dt > LONG_STEP:
+		# The ground turns far during such a step: the changes of velocity over it
+		# say nothing about what is felt at any moment.
+		_set_push(-after[0], -after[1], -after[2])
+		return
 	_set_push((vx - was_x) / dt - (before[0] + after[0]) / 2.0,
 			(vy - was_y) / dt - (before[1] + after[1]) / 2.0,
 			(vz - was_z) / dt - (before[2] + after[2]) / 2.0)
