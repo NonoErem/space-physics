@@ -85,6 +85,8 @@ static func time_text(seconds: float) -> String:
 
 
 static func _distance_text(metres: float) -> String:
+	if absf(metres) >= 1.0e9:
+		return "%.1f million km" % (metres / 1.0e9)
 	if absf(metres) >= 1000000.0:
 		return "%d km" % roundi(metres / 1000.0)
 	if absf(metres) >= 1000.0:
@@ -202,9 +204,8 @@ func _draw_body(planet: Planet, color: Color) -> void:
 	if planet.atmosphere_height * _scale > 1.0:
 		draw_circle(place, (planet.radius + planet.atmosphere_height) * _scale, Color(color, 0.25))
 	draw_circle(place, maxf(radius, 3.0), color)
-	var parent: Planet = planet.parent
-	if parent != null and parent.parent != null and planet.orbit_distance * _scale < CROWDED:
-		return  # a moon too close to its planet to name
+	if planet.parent != null and planet.orbit_distance * _scale < CROWDED:
+		return  # too close to what it goes round to be named
 	_text(place + Vector2(maxf(radius, 3.0) * 0.72 + 4.0, maxf(radius, 3.0) * 0.72 + 12.0), planet.name)
 
 

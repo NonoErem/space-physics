@@ -26,7 +26,8 @@ The path with the engine off, around the body the ship flies about
 
 - **Around the body:** looks straight down on the path, so its shape is true.
   Shows the body, its air, and its moons if the view reaches them.
-- **Whole system:** looks down on the planets' orbits. A path that is small on
+- **Whole system:** looks down on the planets' orbits. A body drawn too close to
+  what it goes round is not named (in the full-size system, the inner planets). A path that is small on
   screen is not labelled.
 - An orbit seen almost edge-on is left out.
 

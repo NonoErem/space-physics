@@ -58,9 +58,14 @@ const DRIFT_MARGIN := 10.0
 const ORBIT_START_ALTITUDE := 5000.0
 const SKY_COLOR := Color(0.35, 0.58, 0.9)
 const NIGHT_LIGHT := 0.05  # how much of the sky colour is left at night
-# In the order of data/planets.json: sun, Cradle, Ember, Thimble.
+# In the order of data/planets_full.json: sun, Cradle, Ember, Thimble, Cinder,
+# Veil, Anvil, Kiln, Quarry, Loom, Murk, Stray. data/planets.json has the first
+# four.
 const PLANET_COLORS: Array[Color] = [Color(1.0, 0.93, 0.65), Color(0.2, 0.45, 0.8),
-		Color(0.8, 0.35, 0.2), Color(0.55, 0.55, 0.57)]
+		Color(0.8, 0.35, 0.2), Color(0.55, 0.55, 0.57), Color(0.48, 0.43, 0.38),
+		Color(0.85, 0.76, 0.52), Color(0.72, 0.56, 0.42), Color(0.85, 0.74, 0.3),
+		Color(0.6, 0.55, 0.5), Color(0.84, 0.74, 0.54), Color(0.72, 0.52, 0.24),
+		Color(0.7, 0.66, 0.62)]
 
 # The star system to fly in: main_full.tscn has one at full size.
 @export_file("*.json") var planets_file := "res://data/planets.json"
@@ -1111,6 +1116,8 @@ func _draw_marker(speed: float) -> void:
 
 
 func _distance_text(metres: float) -> String:
+	if absf(metres) >= 1.0e9:
+		return "%.1f million km" % (metres / 1.0e9)
 	if absf(metres) >= 1000.0:
 		return "%.1f km" % (metres / 1000.0)
 	return "%d m" % roundi(metres)

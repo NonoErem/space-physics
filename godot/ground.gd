@@ -15,6 +15,9 @@ const Planet := preload("res://core/planet.gd")
 # its horizon has to be nearer than anything it should hide.
 const SHOW_BELOW := 20000.0  # m
 const SHOW_BELOW_OF_RADIUS := 0.01
+# ...but not so high that the horizon is farther than this: on a giant the ground
+# would reach past the stars and the cameras.
+const MOST_HORIZON := 900000.0  # m
 const RINGS := 64
 const SEGMENTS := 128
 const FIRST_RING := 2.0      # m
@@ -55,10 +58,16 @@ func _init() -> void:
 	visible = false
 
 
+# The altitude below which the detailed ground is shown.
+static func show_height(planet: Planet) -> float:
+	return minf(maxf(SHOW_BELOW, planet.radius * SHOW_BELOW_OF_RADIUS),
+			MOST_HORIZON * MOST_HORIZON / (2.0 * planet.radius))
+
+
 # Call every frame with the planet below (or null) and the ship's position.
 # Returns whether this mesh now stands in for the planet's sphere.
 func update(planet: Planet, color: Color, x: float, y: float, z: float) -> bool:
-	if planet == null or planet.altitude(x, y, z) > maxf(SHOW_BELOW, planet.radius * SHOW_BELOW_OF_RADIUS):
+	if planet == null or planet.altitude(x, y, z) > show_height(planet):
 		visible = false
 		return false
 	var own := planet.turned(x - planet.x, y - planet.y, z - planet.z, -planet.spin_angle)

@@ -63,6 +63,8 @@ var spin_up := Vector3.ZERO  # change of turn rate, rad/s^2, ship axes
 var _kick := PackedFloat64Array([0.0, 0.0, 0.0])
 # The acceleration of the frame being flown in: a body's, during its step.
 var _frame_pull := PackedFloat64Array([0.0, 0.0, 0.0])
+# Where a landed ship stands, from its body's centre: see _ride().
+var _stand := PackedFloat64Array()
 # True while velocity is being measured against the turning ground.
 var _in_ground_frame := false
 
@@ -470,7 +472,17 @@ func _turn_about(planet: Planet, angle: float) -> void:
 # A landed ship goes round with the ground it stands on.
 func _ride(planet: Planet, dt: float) -> void:
 	_set_velocity(0.0, 0.0, 0.0)
+	# Far from the system's centre, positions are only exact to a fraction of a
+	# millimetre, and a slow spin's tiny turns would be lost, then jump. So the
+	# place on the body is kept apart, and renewed if the ship was moved.
+	var here := PackedFloat64Array([x - planet.x, y - planet.y, z - planet.z])
+	if _stand.is_empty() or _length(here[0] - _stand[0], here[1] - _stand[1], here[2] - _stand[2]) > 0.01:
+		_stand = here
 	_turn_about(planet, planet.spin_rate * dt)
+	_stand = planet.turned(_stand[0], _stand[1], _stand[2], planet.spin_rate * dt)
+	x = planet.x + _stand[0]
+	y = planet.y + _stand[1]
+	z = planet.z + _stand[2]
 	var ground := planet.surface_velocity(x, y, z)
 	_set_velocity(ground[0], ground[1], ground[2])
 

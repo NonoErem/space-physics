@@ -17,27 +17,45 @@ starts about 29,000 km from Cradle; the distance changes as both move.
 ## The full-size system
 
 `godot/main_full.tscn` flies in a second system with the real sizes and
-distances of the Sun, Earth (Cradle), Mars (Ember) and the Moon (Thimble), from
-`data/planets_full.json` and `data/stations_full.json`. It is the scene the game
-starts in (F5); `main.tscn` is the small one most tests use. The rest of this file
-describes the small system unless it says otherwise.
+distances of our own, under other names, from `data/planets_full.json` and
+`data/stations_full.json`. It is the scene the game starts in (F5); `main.tscn`
+is the small one most tests use. The rest of this file describes the small
+system unless it says otherwise.
 
-| | Radius | Gravity | Orbit | Turns in |
-|---|---|---|---|---|
-| Sun | 696,000 km | 274 m/s^2 | | |
-| Cradle | 6,371 km | 9.8 | 149.6 million km, a year | 24 h |
-| Ember | 3,390 km | 3.7 | 227.9 million km | 24 h 40 min |
-| Thimble | 1,737 km | 1.6 | 384,400 km | one orbit |
+| | After | Radius | Gravity | Distance (million km) | Stretch | Turns in | Cruise from start |
+|---|---|---|---|---|---|---|---|
+| Sun | the Sun | 696,000 km | 274 | | | | |
+| Cinder | Mercury | 2,440 km | 3.7 | 57.9 | 0.21 | 59 days | 66 s |
+| Veil, air | Venus | 6,052 km | 8.9 | 108.2 | 0.01 | 243 days, backwards | 65 s |
+| Cradle, air | Earth | 6,371 km | 9.8 | 149.6 | 0.02 | 24 h | |
+| Thimble | the Moon | 1,737 km | 1.6 | 0.38 from Cradle | 0.05 | one orbit | 33 s |
+| Ember | Mars | 3,390 km | 3.7 | 227.9 | 0.09 | 24 h 40 min | 76 s |
+| Anvil, air | Jupiter | 69,911 km | 24.8 | 778.6 | 0.05 | 9 h 55 min | 82 s |
+| Kiln | Io | 1,822 km | 1.8 | 0.42 from Anvil | 0.004 | one orbit | 82 s |
+| Quarry | Ganymede | 2,634 km | 1.4 | 1.07 from Anvil | 0.001 | one orbit | 92 s |
+| Loom, air | Saturn | 58,232 km | 10.4 | 1,433.5 | 0.06 | 10 h 39 min | 107 s |
+| Murk, air | Titan | 2,575 km | 1.35 | 1.22 from Loom | 0.03 | one orbit | 100 s |
+| Stray | a dwarf, made up | 1,188 km | 0.62 | 4,488 | 0.6 | 6.4 days | 109 s |
 
+Gravity is at the surface, in m/s^2. "Stretch" is the eccentricity.
+
+- The planets and moons lie in one plane; Stray's orbit leans 17 degrees out of
+  it and takes it from 1,800 to 7,200 million km.
 - Cradle has 100 km of air; ships follow its spin fully below 150 km and not at
   all above 200 km.
-- The game starts 115 km up.
-- Cruise reaches 500,000 km/s, faster than light. From the start: Thimble about
-  1 minute, Ember about 6.
-- Low orbit needs 7.8 km/s: about 5 minutes of full thrust from above the air.
+- Anvil and Loom have a solid surface for now, under 500 km of air. Their ground
+  turns at 12 and 10 km/s.
+- Anvil pulls almost as hard as the engines push (25 m/s^2): assist can still
+  lift off, but the unassisted vertical thrusters (15 m/s^2) cannot.
+- The game starts 115 km above Cradle.
+- Cruise reaches 50 million km/s, far faster than light. Its speed is still
+  capped near bodies and stations, but it does not steer round them.
+- Low orbit around Cradle needs 7.8 km/s: about 5 minutes of full thrust from
+  above the air.
+- The sun pulls Thimble's orbit about by a few percent, as it does the Moon's.
 - Not retuned for this size: the cannon (its shells cannot orbit Cradle and are
   forgotten 2,000 km away), the orbit guide, assisted climbing (17 minutes to
-  leave the air nose up) and terrain.
+  leave the air nose up), terrain, and the sky, blue in every air.
 
 ## Motion
 

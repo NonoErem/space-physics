@@ -54,7 +54,8 @@ Cruise still stops 1 km above a planet. Lower than that, it cannot descend. The 
 
 - The rules are in `godot/core/ship.gd` (`landed_on`, `landing_fault`).
 - `godot/ground.gd` draws the surface below 20 km of altitude (or 1% of the
-  radius if more: 64 km on full-size Cradle), replacing the planet's sphere,
+  radius if more: 64 km on full-size Cradle; only 6 or 7 km on the giants, whose
+  horizon would otherwise lie past the stars), replacing the planet's sphere,
   whose flat faces are up to 30 m off in the small system. Rings of vertices are
   computed around the point under the ship, metres apart there and kilometres
   apart far away, and rebuilt after 40 m of travel (about 13 ms on the
