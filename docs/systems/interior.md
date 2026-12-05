@@ -24,6 +24,21 @@ The player walks inside the ship in first person, and flies it from the seat.
 - Seated, V switches between the cockpit window and the outside view. The choice
   is remembered.
 
+## Windows
+
+| Where | Windows | Size |
+|---|---|---|
+| Front | one, ahead of the seat | 3.5 x 1.5 m |
+| Left and right | two each | 2.8 x 1.4 m |
+| Back | one | 2.4 x 1.4 m |
+| Ceiling | one skylight | 2 x 5 m |
+| Floor | one, ahead of where one starts | 1.8 x 2.8 m |
+
+They are openings without visible glass. Every wall is still one solid shape, so
+nobody and nothing passes through: a shot at a window stops there, leaving its
+mark in the opening. The pilot's camera looks forward only, so the
+others are mostly seen on foot. The hull seen from outside shows no windows.
+
 ## Controls (physical keys, QWERTY names)
 
 | Key | On foot | Seated |
@@ -48,6 +63,8 @@ The player walks inside the ship in first person, and flies it from the seat.
   tricks. Anything outside the ship must be a child of `World`.
 - `godot/interior.gd` builds the cabin from boxes, in the ship's frame.
   `godot/character.gd` is a `CharacterBody3D`.
+- The side, back, ceiling and floor windows are rectangles listed at the top of
+  `interior.gd`; each wall is cut into the pieces around them.
 - The interior is on render layer 2, which the sun skips: there are no shadows,
   so it would otherwise shine through the walls.
 - Cameras inside need a near distance around 0.1 m or more. At 0.05 m, with the
