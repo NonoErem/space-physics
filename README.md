@@ -27,3 +27,7 @@ A test exits with code 0 when it passes.
 - `godot/data/`: bodies, stations, objects and weapons, in JSON
 - `docs/systems/`: one design file per system
 - `docs/roadmap.md`: what comes next
+
+## Licence
+
+MIT: see `LICENSE`.
